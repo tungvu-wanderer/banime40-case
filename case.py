@@ -65,12 +65,13 @@ FOOT_SPAN = 74.0       # between the two foot lines: 4 rows on a 14" MacBook Pro
 FOOT_W, FOOT_L = 2.0, 12.0
 FOOT_H = 1.4           # proud of the bottom face; 1.4 won on the gauges (2.0 was also tried)
 FOOT_FILLET = 0.8      # contact edge; the plan-view ends are full rounds
-FOOT_RECESS = 0.6      # glued depth, leaves 1.4 of floor
-FOOT_FIT = 0.4         # per side, strip to recess; 0.4 seated on the assembly coupon, 0.2 and 0.3 did not
-FOOT_CHAMFER = 0.3     # strip glue-face edge (elephant foot) and recess mouth (squish)
-RECESS_FITS = [0.2, 0.3, 0.4]   # per-side clearances on the assembly coupon
-FOOT_Z_COMP = 0.2      # one extra layer on the loose strips: this printer loses ~0.15 in thickness
-FOOT_X = [20.0, PCB_W - 20.0]
+# two bars, each carrying a pair of feet, sunk flush into the floor of tray_feet.stl
+BAR_W, BAR_T = 16.0, 1.0   # the gauges' width; plate thickness = pocket depth, floor left under it is 1.0
+BAR_FIT = 0.3          # per side, bar to pocket
+HOLE_FIT = 0.5         # per side, foot to the through hole in the remaining floor
+FOOT_LEN = (FLOOR_MAIN - BAR_T) + FOOT_H   # from the plate's underside: remaining floor + proud part
+USB_RECESS_X1, USB_RECESS_HALF_Y = 10.0, 6.0   # tray_feet.stl: thin floor only under the USB-C shell
+FOOT_X = [20.0, PCB_W - 20.0]   # bar centres
 FOOT_Y = [PCB_H / 2 - FOOT_SPAN / 2, PCB_H / 2 + FOOT_SPAN / 2]
 # gauge variants (span, width, height), as printed: the nominal one plus one change each
 GAUGES = [(74.0, 2.0, 2.0), (73.5, 2.0, 2.0), (74.5, 2.0, 2.0),
@@ -139,11 +140,13 @@ def top_pillar_cuts():
                      for x, y in PILLARS)
 
 
-def build_tray():
+def build_tray(feet=False):
+    """feet=True is the laptop variant: only the USB-C shell needs the thin floor, and the floor
+    carries the foot bars."""
     body = orect(0, 0, TRAY_H).cut(rrect(CLEAR, FLOOR_MAIN, TRAY_H + 1))
     # thin the floor under the Pro Micro, which hangs down to FLOOR + 0.35
-    recess = box(-CLEAR, RECESS_X1, USB_Y - RECESS_HALF_Y, USB_Y + RECESS_HALF_Y,
-                 FLOOR, FLOOR_MAIN + 0.1)
+    x1, hy = (USB_RECESS_X1, USB_RECESS_HALF_Y) if feet else (RECESS_X1, RECESS_HALF_Y)
+    recess = box(-CLEAR, x1, USB_Y - hy, USB_Y + hy, FLOOR, FLOOR_MAIN + 0.1)
     body = body.cut(recess)
     z0 = TRAY_H - LAP_Z
     # rabbet for the top's skirt, open to the outside
@@ -153,7 +156,8 @@ def build_tray():
     body = body.cut(rabbet).cut(tongue_relief).cut(tray_pillar_cuts())
     usb = (box(-6, 0, USB_Y - USB_W / 2, USB_Y + USB_W / 2, -1, USB_TOP)
            .edges("|X and >Z").fillet(2.0))
-    return body.cut(usb)
+    body = body.cut(usb)
+    return body.cut(foot_bar_cuts()) if feet else body
 
 
 def build_top():
@@ -178,47 +182,39 @@ def stadium(x, y, l, w, z0, z1):
             .slot2D(l, w).extrude(z1 - z0))
 
 
-def foot(x, y, w, z0, z1, chamfer=0.0):
-    """A strip with its contact (top) edge filleted, keeping a flat of at least 0.4.
-    `chamfer` bevels the glue face, so the elephant foot there has room."""
+def foot(x, y, w, z0, z1):
+    """A strip with its contact (top) edge filleted, keeping a flat of at least 0.4."""
     r = min(FOOT_FILLET, w / 2 - 0.2)
-    f = stadium(x, y, FOOT_L, w, z0, z1).faces(">Z").edges().fillet(r)
-    return f.faces("<Z").edges().chamfer(chamfer) if chamfer else f
+    return stadium(x, y, FOOT_L, w, z0, z1).faces(">Z").edges().fillet(r)
 
 
-def recess_cut(x, y, fit):
-    """Stadium recess in the bottom face, with a chamfered mouth for the first-layer squish."""
-    l, w, c = FOOT_L + 2 * fit, FOOT_W + 2 * fit, FOOT_CHAMFER
-    flare = (cq.Workplane("XY").center(x, y).slot2D(l + 2 * c, w + 2 * c)
-             .extrude(c, taper=45))
-    return (stadium(x, y, l, w, -0.1, FOOT_RECESS)
-            .union(stadium(x, y, l + 2 * c, w + 2 * c, -0.1, 0.0)).union(flare))
+def foot_bar_cuts():
+    """Floor pockets (from the inside) for the two bars, and the holes the feet pass through."""
+    pockets = [box(x - BAR_W / 2 - BAR_FIT, x + BAR_W / 2 + BAR_FIT, -CLEAR, PCB_H + CLEAR,
+                   FLOOR_MAIN - BAR_T, FLOOR_MAIN + 0.1) for x in FOOT_X]
+    holes = [stadium(x, y, FOOT_L + 2 * HOLE_FIT, FOOT_W + 2 * HOLE_FIT, -0.1, FLOOR_MAIN - BAR_T + 0.1)
+             for x in FOOT_X for y in FOOT_Y]
+    return union_all(pockets + holes)
 
 
-def foot_recess_cuts():
-    return union_all(recess_cut(x, y, FOOT_FIT) for x in FOOT_X for y in FOOT_Y)
+def build_foot_bar():
+    """One bar, in print orientation: plate on the bed, feet up. Installed it is flipped, the plate
+    sunk flush in the tray floor and the feet poking out through the holes."""
+    plate = box(-BAR_W / 2, BAR_W / 2, 0, PCB_H, 0, BAR_T)
+    bar = plate.edges("|Z").fillet(1.5)
+    for y in FOOT_Y:
+        bar = bar.union(foot(0, y, FOOT_W, BAR_T - 0.1, BAR_T + FOOT_LEN))
+    return bar
 
 
-def build_assembly_coupon():
-    """Case-deep bars, floor-thick, one per clearance in RECESS_FITS, each with the two real
-    recesses at FOOT_SPAN. Glue strips into them to test the finished feet on the MacBook."""
-    depth = PCB_H + 2 * LONG_OUT
-    mid = depth / 2
-    bars = []
-    for i, fit in enumerate(RECESS_FITS):
-        bar = box(0, GAUGE_W, 0, depth, 0, FLOOR_MAIN)
-        for y in (mid - FOOT_SPAN / 2, mid + FOOT_SPAN / 2):
-            bar = bar.cut(recess_cut(GAUGE_W / 2, y, fit))
-        label = (cq.Workplane("XY").workplane(offset=FLOOR_MAIN).center(GAUGE_W / 2, mid)
-                 .transformed(rotate=(0, 0, 90)).text(f"{fit:g}", 6, -0.4, combine=False))
-        bars.append(bar.cut(label).translate((i * (GAUGE_W + 4), 0, 0)))
-    return cq.Workplane().newObject([cq.Compound.makeCompound([b.val() for b in bars])])
+def build_foot_bars():
+    return union_all(build_foot_bar().translate((i * (BAR_W + 6), 0, 0)) for i in range(2))
 
 
-def build_feet():
-    """Four strips plus two spares, flat on the bed."""
-    return union_all(foot(FOOT_L / 2, j * 6, FOOT_W, 0, FOOT_RECESS + FOOT_H + FOOT_Z_COMP, FOOT_CHAMFER)
-                     for j in range(6))
+def installed_foot_bar(x):
+    """build_foot_bar() as it sits in the tray."""
+    return (build_foot_bar().rotate((0, 0, 0), (1, 0, 0), 180)
+            .translate((x, PCB_H, FLOOR_MAIN)))
 
 
 def build_gauge(span, w, h):
@@ -293,11 +289,13 @@ def main():
     report("cp/top", c_top)
     export(c_tray, "coupon_tray.stl")
     export(to_print_orientation(c_top), "coupon_top.stl")
-    tray_feet = tray.cut(foot_recess_cuts())
+    tray_feet = build_tray(feet=True)
     report("trayft", tray_feet)
     export(tray_feet, "tray_feet.stl")
-    export(build_feet(), "feet.stl")
-    export(build_assembly_coupon(), "coupon_assembly.stl")
+    export(build_foot_bars(), "foot_bars.stl")
+    for x in FOOT_X:
+        v = tray_feet.intersect(installed_foot_bar(x)).val().Volume()
+        print(f"overlap tray_feet/foot bar x={x:g}  {v:8.3f} mm3")
     gauges = [build_gauge(*g).translate((i * (GAUGE_W + 4), 0, 0))
               for i, g in enumerate(GAUGES)]
     export(cq.Workplane().add([g.val() for g in gauges]), "coupon_feet.stl", compound=True)
