@@ -60,6 +60,23 @@ USB_Y = PCB_H - 28.3
 USB_W, USB_TOP = 13.0, 7.2
 RECESS_X1, RECESS_HALF_Y = 34.5, 10.5   # thin-floor area under the Pro Micro
 
+# --- laptop feet: strips glued under the tray, resting between MacBook key rows
+FOOT_SPAN = 74.0       # between the two foot lines: 4 rows on a 14" MacBook Pro
+FOOT_W, FOOT_L = 2.0, 12.0
+FOOT_H = 1.4           # proud of the bottom face; 1.4 won on the gauges (2.0 was also tried)
+FOOT_FILLET = 0.8      # contact edge; the plan-view ends are full rounds
+FOOT_RECESS = 0.6      # glued depth, leaves 1.4 of floor
+FOOT_FIT = 0.4         # per side, strip to recess; 0.4 seated on the assembly coupon, 0.2 and 0.3 did not
+FOOT_CHAMFER = 0.3     # strip glue-face edge (elephant foot) and recess mouth (squish)
+RECESS_FITS = [0.2, 0.3, 0.4]   # per-side clearances on the assembly coupon
+FOOT_Z_COMP = 0.2      # one extra layer on the loose strips: this printer loses ~0.15 in thickness
+FOOT_X = [20.0, PCB_W - 20.0]
+FOOT_Y = [PCB_H / 2 - FOOT_SPAN / 2, PCB_H / 2 + FOOT_SPAN / 2]
+# gauge variants (span, width, height), as printed: the nominal one plus one change each
+GAUGES = [(74.0, 2.0, 2.0), (73.5, 2.0, 2.0), (74.5, 2.0, 2.0),
+          (74.0, 1.6, 2.0), (74.0, 2.4, 2.0), (74.0, 2.0, 1.4), (74.0, 2.0, 2.6)]
+GAUGE_W, GAUGE_T = 16.0, 1.6
+
 OUT_DIR = Path(__file__).parent / "build"
 
 
@@ -155,6 +172,69 @@ def to_print_orientation(top):
     return top.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, PCB_H, TOTAL_H))
 
 
+def stadium(x, y, l, w, z0, z1):
+    """Strip along x with fully rounded ends; l and w are overall sizes."""
+    return (cq.Workplane("XY").workplane(offset=z0).center(x, y)
+            .slot2D(l, w).extrude(z1 - z0))
+
+
+def foot(x, y, w, z0, z1, chamfer=0.0):
+    """A strip with its contact (top) edge filleted, keeping a flat of at least 0.4.
+    `chamfer` bevels the glue face, so the elephant foot there has room."""
+    r = min(FOOT_FILLET, w / 2 - 0.2)
+    f = stadium(x, y, FOOT_L, w, z0, z1).faces(">Z").edges().fillet(r)
+    return f.faces("<Z").edges().chamfer(chamfer) if chamfer else f
+
+
+def recess_cut(x, y, fit):
+    """Stadium recess in the bottom face, with a chamfered mouth for the first-layer squish."""
+    l, w, c = FOOT_L + 2 * fit, FOOT_W + 2 * fit, FOOT_CHAMFER
+    flare = (cq.Workplane("XY").center(x, y).slot2D(l + 2 * c, w + 2 * c)
+             .extrude(c, taper=45))
+    return (stadium(x, y, l, w, -0.1, FOOT_RECESS)
+            .union(stadium(x, y, l + 2 * c, w + 2 * c, -0.1, 0.0)).union(flare))
+
+
+def foot_recess_cuts():
+    return union_all(recess_cut(x, y, FOOT_FIT) for x in FOOT_X for y in FOOT_Y)
+
+
+def build_assembly_coupon():
+    """Case-deep bars, floor-thick, one per clearance in RECESS_FITS, each with the two real
+    recesses at FOOT_SPAN. Glue strips into them to test the finished feet on the MacBook."""
+    depth = PCB_H + 2 * LONG_OUT
+    mid = depth / 2
+    bars = []
+    for i, fit in enumerate(RECESS_FITS):
+        bar = box(0, GAUGE_W, 0, depth, 0, FLOOR_MAIN)
+        for y in (mid - FOOT_SPAN / 2, mid + FOOT_SPAN / 2):
+            bar = bar.cut(recess_cut(GAUGE_W / 2, y, fit))
+        label = (cq.Workplane("XY").workplane(offset=FLOOR_MAIN).center(GAUGE_W / 2, mid)
+                 .transformed(rotate=(0, 0, 90)).text(f"{fit:g}", 6, -0.4, combine=False))
+        bars.append(bar.cut(label).translate((i * (GAUGE_W + 4), 0, 0)))
+    return cq.Workplane().newObject([cq.Compound.makeCompound([b.val() for b in bars])])
+
+
+def build_feet():
+    """Four strips plus two spares, flat on the bed."""
+    return union_all(foot(FOOT_L / 2, j * 6, FOOT_W, 0, FOOT_RECESS + FOOT_H + FOOT_Z_COMP, FOOT_CHAMFER)
+                     for j in range(6))
+
+
+def build_gauge(span, w, h):
+    """Strip as deep as the case with two integral feet, printed feet-up.
+    The engraved label (span / width / height) is on the face under the feet's side."""
+    depth = PCB_H + 2 * LONG_OUT
+    mid = depth / 2
+    body = box(0, GAUGE_W, 0, depth, 0, GAUGE_T)
+    for y in (mid - span / 2, mid + span / 2):
+        body = body.union(foot(GAUGE_W / 2, y, w, GAUGE_T, GAUGE_T + h))
+    label = (cq.Workplane("XY").workplane(offset=GAUGE_T).center(GAUGE_W / 2, mid)
+             .transformed(rotate=(0, 0, 90))
+             .text(f"{span:g} / {w:g} / {h:g}", 6, -0.4, combine=False))
+    return body.cut(label)
+
+
 def keepouts():
     """Envelopes of what lives inside the case, for interference checks."""
     pcb = rrect(0, PCB_FRONT_Z, TRAY_H)
@@ -186,6 +266,12 @@ def report(name, wp):
           f"bbox={bb.xlen:6.1f} x {bb.ylen:5.1f} x {bb.zlen:4.1f}  valid={s.isValid()}")
 
 
+def export(wp, name, compound=False):
+    if compound:
+        wp = cq.Workplane().newObject([cq.Compound.makeCompound(wp.vals())])
+    cq.exporters.export(wp, str(OUT_DIR / name), tolerance=0.01, angularTolerance=0.1)
+
+
 def main():
     OUT_DIR.mkdir(exist_ok=True)
     tray, top = build_tray(), build_top()
@@ -200,15 +286,21 @@ def main():
         v = a.intersect(b).val().Volume()
         print(f"overlap {label:20s} {v:8.3f} mm3")
 
-    cq.exporters.export(tray, str(OUT_DIR / "tray.stl"), tolerance=0.01, angularTolerance=0.1)
-    cq.exporters.export(to_print_orientation(top), str(OUT_DIR / "top.stl"),
-                        tolerance=0.01, angularTolerance=0.1)
+    export(tray, "tray.stl")
+    export(to_print_orientation(top), "top.stl")
     c_tray, c_top = build_coupon(tray, COUPON), build_coupon(top, COUPON)
     report("cp/tray", c_tray)
     report("cp/top", c_top)
-    cq.exporters.export(c_tray, str(OUT_DIR / "coupon_tray.stl"), tolerance=0.01, angularTolerance=0.1)
-    cq.exporters.export(to_print_orientation(c_top), str(OUT_DIR / "coupon_top.stl"),
-                        tolerance=0.01, angularTolerance=0.1)
+    export(c_tray, "coupon_tray.stl")
+    export(to_print_orientation(c_top), "coupon_top.stl")
+    tray_feet = tray.cut(foot_recess_cuts())
+    report("trayft", tray_feet)
+    export(tray_feet, "tray_feet.stl")
+    export(build_feet(), "feet.stl")
+    export(build_assembly_coupon(), "coupon_assembly.stl")
+    gauges = [build_gauge(*g).translate((i * (GAUGE_W + 4), 0, 0))
+              for i, g in enumerate(GAUGES)]
+    export(cq.Workplane().add([g.val() for g in gauges]), "coupon_feet.stl", compound=True)
     asm = cq.Assembly().add(tray, name="tray").add(top, name="top")
     asm.save(str(OUT_DIR / "case.step"))
 

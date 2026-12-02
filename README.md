@@ -14,6 +14,9 @@ Outputs in `build/`:
 | `top.stl` | top piece with integrated plate, already flipped to print plate-face-down |
 | `case.step` | both parts assembled, for viewing |
 | `coupon_tray.stl`, `coupon_top.stl` | top-left corner test pair: pillar, lap joint, USB notch, 2x2 switch holes |
+| `tray_feet.stl` | alternative bottom piece with four recesses for the laptop feet |
+| `feet.stl` | foot strips (4 plus 2 spares), for `tray_feet.stl` |
+| `coupon_feet.stl`, `coupon_assembly.stl` | foot gauges, and three case-deep bars with the real recesses at three clearances, for gluing `feet.stl` strips into |
 
 All dimensions live as constants at the top of `case.py`. The frame is the typing (switch-side) view: x right, y up, origin at the PCB's bottom-left corner, z up from the bottom of the tray.
 
@@ -53,6 +56,23 @@ Layout: 4x10 grid, all 40 positions populated. The PCB's six mounting holes, the
 | Pillar top side | blind slot O3.4 mm, 4.0 mm deep above the seam, 1.2 mm of plate over it; the standoff is glued in | |
 
 All exposed flat faces are multiples of the 0.2 mm layer height.
+
+## Laptop feet (untested)
+
+Lets the keyboard sit on top of a 14" MacBook Pro's own keyboard, with thin feet resting on the deck between the key rows. `tray.stl` is unchanged and remains the everyday bottom; `tray_feet.stl` swaps in for it and works with the same top.
+
+| Value | Result |
+|---|---|
+| Foot lines | 74 mm apart, centred on the PCB (4 MacBook rows, measured with a ruler) |
+| Strip | rounded ends, 0.8 mm fillet on the contact edge; 0.3 mm chamfer on the glue face; modelled 12 x 2.0 x 2.2 mm, standing about 1.4 mm proud once printed |
+| Recess | 12.8 x 2.8 x 0.6 mm with rounded ends and a 0.3 mm chamfered mouth, leaving 1.4 mm of floor |
+| MacBook row gap | a little over 2 mm; keycaps level with the palm rest |
+
+Print the gauges first. Each is a strip as deep as the case, engraved `span / width / height`: 74 / 2 / 1.4 won on the MacBook, the others change one value (span 73.5 or 74.5, width 1.6 or 2.4, height 1.4 or 2.6). Seat a gauge in the row gaps and press on it: no key should move. The winner is in `FOOT_SPAN`, `FOOT_W` and `FOOT_H`; `GAUGES` keeps the set as printed.
+
+Printer bias (Elegoo Neptune 3 Plus, PLA, measured for the `simple-laptop-stand` slot coupons): slots print 0.15 mm wider and plate thickness 0.15 mm thinner. The strips carry one extra 0.2 mm layer for the thickness loss. The recess sits on the bed face, where this case's countersinks closed up by about 0.3 mm, and the strip's glue face flares by the elephant foot. The first try, with 0.15 mm per side and square edges, failed to fit. Now the strip gets a 0.3 mm chamfer, the recess mouth a 0.3 mm chamfer, and the clearance is 0.4 mm per side (0.4 seated on the coupon). `coupon_assembly.stl` is three case-deep bars, each with both recesses 74 mm apart at one clearance (0.2, 0.3 or 0.4 mm per side, engraved). Glue the six strips of `feet.stl` in, two per bar, pick the tightest clearance that seats, then set them on the MacBook like the gauges: it checks fit, span, width and height together.
+
+The feet are PLA, which is hard: a layer of thin tape on the contact face protects the MacBook. Take the keyboard off before closing the lid.
 
 ## Print settings
 

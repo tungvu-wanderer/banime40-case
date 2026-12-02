@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');
-FILE_NAME('Open CASCADE Shape Model','2026-11-10T13:45:46',('Author'),(
+FILE_NAME('Open CASCADE Shape Model','2026-12-02T11:43:28',('Author'),(
     'Open CASCADE'),'Open CASCADE STEP processor 7.9','Open CASCADE 7.9'
   ,'Unknown');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
@@ -15,8 +15,8 @@ DATA;
 #4 = PRODUCT_DEFINITION_SHAPE('','',#5);
 #5 = PRODUCT_DEFINITION('design','',#6,#9);
 #6 = PRODUCT_DEFINITION_FORMATION('','',#7);
-#7 = PRODUCT('5b99336c-dcd2-11f1-b902-f7c93a3bbf9c',
-  '5b99336c-dcd2-11f1-b902-f7c93a3bbf9c','',(#8));
+#7 = PRODUCT('eaf59ed0-ee0a-11f1-b786-4f3c208dda59',
+  'eaf59ed0-ee0a-11f1-b786-4f3c208dda59','',(#8));
 #8 = PRODUCT_CONTEXT('',#2,'mechanical');
 #9 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');
 #10 = SHAPE_REPRESENTATION('',(#11,#15,#19),#23);
