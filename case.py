@@ -68,6 +68,7 @@ FOOT_FILLET = 0.8      # contact edge; the plan-view ends are full rounds
 # two bars, each carrying a pair of feet, sunk flush into the floor of tray_feet.stl
 BAR_W, BAR_T = 16.0, 1.0   # the gauges' width; plate thickness = pocket depth, floor left under it is 1.0
 BAR_FIT = 0.3          # per side, bar to pocket
+BAR_R = 1.5            # bar corner radius; the pocket's is BAR_R + BAR_FIT
 HOLE_FIT = 0.5         # per side, foot to the through hole in the remaining floor
 FOOT_LEN = (FLOOR_MAIN - BAR_T) + FOOT_H   # from the plate's underside: remaining floor + proud part
 USB_RECESS_X1, USB_RECESS_HALF_Y = 10.0, 6.0   # tray_feet.stl: thin floor only under the USB-C shell
@@ -191,7 +192,8 @@ def foot(x, y, w, z0, z1):
 def foot_bar_cuts():
     """Floor pockets (from the inside) for the two bars, and the holes the feet pass through."""
     pockets = [box(x - BAR_W / 2 - BAR_FIT, x + BAR_W / 2 + BAR_FIT, -CLEAR, PCB_H + CLEAR,
-                   FLOOR_MAIN - BAR_T, FLOOR_MAIN + 0.1) for x in FOOT_X]
+                   FLOOR_MAIN - BAR_T, FLOOR_MAIN + 0.1).edges("|Z").fillet(BAR_R + BAR_FIT)
+               for x in FOOT_X]
     holes = [stadium(x, y, FOOT_L + 2 * HOLE_FIT, FOOT_W + 2 * HOLE_FIT, -0.1, FLOOR_MAIN - BAR_T + 0.1)
              for x in FOOT_X for y in FOOT_Y]
     return union_all(pockets + holes)
@@ -201,7 +203,7 @@ def build_foot_bar():
     """One bar, in print orientation: plate on the bed, feet up. Installed it is flipped, the plate
     sunk flush in the tray floor and the feet poking out through the holes."""
     plate = box(-BAR_W / 2, BAR_W / 2, 0, PCB_H, 0, BAR_T)
-    bar = plate.edges("|Z").fillet(1.5)
+    bar = plate.edges("|Z").fillet(BAR_R)
     for y in FOOT_Y:
         bar = bar.union(foot(0, y, FOOT_W, BAR_T - 0.1, BAR_T + FOOT_LEN))
     return bar
