@@ -57,11 +57,11 @@ Layout: 4x10 grid, all 40 positions populated. The PCB's six mounting holes, the
 
 All exposed flat faces are multiples of the 0.2 mm layer height.
 
-## Laptop feet (untested)
+## Laptop feet
 
 Lets the keyboard sit on top of a 14" MacBook Pro's own keyboard, with thin feet resting on the deck between the key rows. `tray.stl` stays the everyday bottom; `tray_feet.stl` swaps in for it and takes the same top.
 
-Two bars, each 16 x 76.2 mm with a pair of feet 74 mm apart, sit in pockets in the floor of `tray_feet.stl` with their top flush with the floor, so they take no room inside. The feet poke down through holes in the remaining 1.0 mm of floor and stand 1.4 mm proud. Nothing is glued: the bars are held down by the PCB and the rubber sheets inside.
+Two bars, each 16 x 76.2 mm with a pair of feet 74 mm apart, sit in pockets in the floor of `tray_feet.stl` with their top flush with the floor, so they take no room inside. The feet poke down through holes in the remaining 1.0 mm of floor and stand 1.4 mm proud. Glue the bars into their pockets with CA (super glue) before fitting the PCB. The rubber sheets alone did not hold them: the floor ledge sits under the plate, so the tray's weight only reaches the feet through the glue.
 
 | Value | Result |
 |---|---|
@@ -69,7 +69,7 @@ Two bars, each 16 x 76.2 mm with a pair of feet 74 mm apart, sit in pockets in t
 | Foot | 12 x 2.0 mm with rounded ends, 0.8 mm fillet on the contact edge, 1.4 mm proud |
 | Bar | 1.0 mm plate, feet 2.4 mm long from the plate's underside (remaining floor 1.0 + proud 1.4) |
 | Pocket | 16.6 mm wide, 1.0 mm deep, full cavity depth front to back |
-| Foot hole | 13 x 3 mm, rounded ends, through the remaining floor |
+| Foot hole | 12.6 x 2.6 mm (0.3 mm per side), rounded ends, through the remaining floor |
 | MacBook row gap | a little over 2 mm; keycaps level with the palm rest |
 | USB-C | `tray_feet.stl` thins the floor only under the USB-C shell (10 mm x 12 mm), not the whole Pro Micro |
 
@@ -77,7 +77,7 @@ Assumes the Pro Micro board itself sits at least 2.0 mm above the tray's bottom 
 
 The gauges in `coupon_feet.stl` are strips as deep as the case, engraved `span / width / height`: 74 / 2 / 1.4 won on the MacBook, the others change one value (span 73.5 or 74.5, width 1.6 or 2.4, height 1.4 or 2.6). `GAUGES` keeps the set as printed.
 
-Earlier attempts that failed or were dropped: 0.6 mm deep recesses on the tray's bottom face for press-fit strips (the elephant foot closed their mouths far more on a full-size print than on the small coupon), and glued strips. The bars avoid both: nothing fits tightly against the bed face, the holes are 0.5 mm oversize per side, and the bars print plate-down with the feet up like the gauges.
+Earlier attempts that failed or were dropped: 0.6 mm deep recesses on the tray's bottom face for press-fit strips (the elephant foot closed their mouths far more on a full-size print than on the small coupon), and glued strips. The bars avoid both: nothing fits tightly against the bed face, the holes are 0.3 mm oversize per side, and the bars print plate-down with the feet up like the gauges.
 
 Foot height depends on how thick the floor prints. If the feet stand too proud or too short, change `FOOT_LEN` by 0.2 mm. This printer prints about 0.15 mm thin.
 

@@ -69,7 +69,7 @@ FOOT_FILLET = 0.8      # contact edge; the plan-view ends are full rounds
 BAR_W, BAR_T = 16.0, 1.0   # the gauges' width; plate thickness = pocket depth, floor left under it is 1.0
 BAR_FIT = 0.3          # per side, bar to pocket
 BAR_R = 1.5            # bar corner radius; the pocket's is BAR_R + BAR_FIT
-HOLE_FIT = 0.5         # per side, foot to the through hole in the remaining floor
+HOLE_FIT = 0.3         # per side, foot to the through hole in the remaining floor
 FOOT_LEN = (FLOOR_MAIN - BAR_T) + FOOT_H   # from the plate's underside: remaining floor + proud part
 USB_RECESS_X1, USB_RECESS_HALF_Y = 10.0, 6.0   # tray_feet.stl: thin floor only under the USB-C shell
 FOOT_X = [20.0, PCB_W - 20.0]   # bar centres
